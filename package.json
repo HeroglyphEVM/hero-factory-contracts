@@ -1,0 +1,17 @@
+{
+  "name": "hero-factory-contracts",
+  "version": "1.0.0",
+  "description": "**Foundry is a blazing fast, portable and modular toolkit for Ethereum application development written in Rust.**",
+  "main": "index.js",
+  "directories": {
+    "lib": "lib",
+    "test": "test"
+  },
+  "scripts": {
+    "deploy-local": "forge build --build-info --build-info-path out/build-info/ && forge script script/Deploy.s.sol --rpc-url ${1:-default_network} --broadcast && node script/generateContracts.js",
+    "deploy-sepolia": "forge build --build-info --build-info-path out/build-info/ && forge script script/Deploy.s.sol --rpc-url ${1:-baseSepolia} --broadcast && node script/generateContracts.js",
+    "deploy-op-sepolia": "forge build --build-info --build-info-path out/build-info/ && forge script script/Deploy.s.sol --rpc-url ${1:-optimismSepolia} --broadcast && node script/generateContracts.js"
+  },
+  "author": "",
+  "license": "ISC"
+}
