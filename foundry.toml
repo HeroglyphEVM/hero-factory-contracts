@@ -1,51 +1,41 @@
 [profile.default]
-src = "src"
-out = "out"
-libs = ["lib"]
-
 fs_permissions = [{ access = "read-write", path = "./"}]
+solc = '0.8.30'
+src = 'src'
+test = 'test'
+out = 'out'
+libs = ['lib']
+via_ir = true
+verbosity = 3
+auto_detect_remappings = true
 
-verbosity = 1
+# Foundry 1.0 has Optimizer disabled by default
+#optimizer = true 
+#optimizer_runs = 200 
+
+[profile.e2e]
+match_path = "test/e2e/*"
+
+[profile.unit]
+block_number = 17373196
+block_timestamp = 1685467379
+match_path = "test/unit/*"
 
 [rpc_endpoints]
-default_network = "http://127.0.0.1:8545"
 localhost = "http://127.0.0.1:8545"
-
-mainnet = "https://eth-mainnet.alchemyapi.io/v2/${ALCHEMY_API_KEY}"
-sepolia = "https://eth-sepolia.g.alchemy.com/v2/${ALCHEMY_API_KEY}"
-arbitrum = "https://arb-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY}"
-arbitrumSepolia = "https://arb-sepolia.g.alchemy.com/v2/${ALCHEMY_API_KEY}"
-optimism = "https://opt-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY}"
-optimismSepolia = "https://opt-sepolia.g.alchemy.com/v2/${ALCHEMY_API_KEY}"
-polygon = "https://polygon-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY}"
-polygonMumbai = "https://polygon-mumbai.g.alchemy.com/v2/${ALCHEMY_API_KEY}"
-gnosis = "https://rpc.gnosischain.com"
-chiado = "https://rpc.chiadochain.net"
-base = "https://mainnet.base.org"
-baseGoerli = "https://goerli.base.org"
-baseSepolia = "https://sepolia.base.org"
-polygonZkEvm = "https://polygonzkevm-mainnet.g.alchemy.com/v2/${ALCHEMY_API_KEY}"
-polygonZkEvmTestnet = "https://polygonzkevm-testnet.g.alchemy.com/v2/${ALCHEMY_API_KEY}"
-zkSyncTestnet = "https://testnet.era.zksync.dev"
-zkSync = "https://mainnet.era.zksync.io"
-scrollSepolia = "https://sepolia-rpc.scroll.io"
-scroll = "https://rpc.scroll.io"
-
-
+arbitrum = "${RPC_ARBITRUM}"
 
 [etherscan]
-polygonMumbai = { key = "${ETHERSCAN_API_KEY}" }
-sepolia = { key = "${ETHERSCAN_API_KEY}" }
-
+arbitrum = { key = "${ETHERSCAN_KEY}", chain = 42161 }
 
 [fmt]
-multiline_func_header = "params_first"
-line_length = 80
+line_length = 90
 tab_width = 2
-quote_style = "double"
 bracket_spacing = true
 int_types = "long"
+func_attrs_with_params_multiline = true
+quote_style = "double"
+number_underscore = "thousands"
+wrap_comments = true
 
-# See more config options https://github.com/foundry-rs/foundry/tree/master/config
-
-# See more config options https://github.com/foundry-rs/foundry/blob/master/crates/config/README.md#all-options
+# See more config options https://github.com/foundry-rs/foundry/tree/master/crates/config

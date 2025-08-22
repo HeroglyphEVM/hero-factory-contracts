@@ -1,4 +1,4 @@
-pragma solidity 0.8.20;
+pragma solidity 0.8.30;
 // ----------------------------------------------------------------------------
 // BokkyPooBah's Test ERC20
 //
@@ -14,9 +14,7 @@ pragma solidity 0.8.20;
 // ----------------------------------------------------------------------------
 contract Weenus {
   event Transfer(address indexed from, address indexed to, uint256 tokens);
-  event Approval(
-    address indexed tokenOwner, address indexed spender, uint256 tokens
-  );
+  event Approval(address indexed tokenOwner, address indexed spender, uint256 tokens);
 
   bytes32 public immutable templateId = keccak256("Weenus");
 
@@ -70,27 +68,24 @@ contract Weenus {
     return true;
   }
 
-  function approve(
-    address spender,
-    uint256 tokens
-  ) public returns (bool success) {
+  function approve(address spender, uint256 tokens) public returns (bool success) {
     allowed[msg.sender][spender] = tokens;
     emit Approval(msg.sender, spender, tokens);
     return true;
   }
 
-  function allowance(
-    address tokenOwner,
-    address spender
-  ) public view returns (uint256 remaining) {
+  function allowance(address tokenOwner, address spender)
+    public
+    view
+    returns (uint256 remaining)
+  {
     return allowed[tokenOwner][spender];
   }
 
-  function transferFrom(
-    address from,
-    address to,
-    uint256 tokens
-  ) public returns (bool success) {
+  function transferFrom(address from, address to, uint256 tokens)
+    public
+    returns (bool success)
+  {
     balances[from] -= tokens;
     allowed[from][msg.sender] -= tokens;
     balances[to] += tokens;
@@ -105,12 +100,8 @@ contract Weenus {
   function init(bytes calldata _data) external payable { }
 
   function initTemplate(bytes calldata _data) external payable {
-    (
-      string memory __name,
-      string memory __symbol,
-      uint256 _initialSupply,
-      address _user
-    ) = abi.decode(_data, (string, string, uint256, address));
+    (string memory __name, string memory __symbol, uint256 _initialSupply, address _user)
+    = abi.decode(_data, (string, string, uint256, address));
     initToken(__name, __symbol, _initialSupply, _user);
   }
 

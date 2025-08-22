@@ -1,4 +1,4 @@
-pragma solidity 0.8.20;
+pragma solidity 0.8.30;
 
 // ----------------------------------------------------------------------------
 // CloneFactory.sol
@@ -34,10 +34,7 @@ contract CloneFactory {
     bytes20 targetBytes = bytes20(target);
     assembly {
       let clone := mload(0x40)
-      mstore(
-        clone,
-        0x3d602d80600a3d3981f3363d3d373d3d3d363d73000000000000000000000000
-      )
+      mstore(clone, 0x3d602d80600a3d3981f3363d3d373d3d3d363d73000000000000000000000000)
       mstore(add(clone, 0x14), targetBytes)
       mstore(
         add(clone, 0x28),
@@ -47,17 +44,11 @@ contract CloneFactory {
     }
   }
 
-  function isClone(
-    address target,
-    address query
-  ) internal view returns (bool result) {
+  function isClone(address target, address query) internal view returns (bool result) {
     bytes20 targetBytes = bytes20(target);
     assembly {
       let clone := mload(0x40)
-      mstore(
-        clone,
-        0x363d3d373d3d3d363d7300000000000000000000000000000000000000000000
-      )
+      mstore(clone, 0x363d3d373d3d3d363d7300000000000000000000000000000000000000000000)
       mstore(add(clone, 0xa), targetBytes)
       mstore(
         add(clone, 0x1e),
@@ -68,8 +59,7 @@ contract CloneFactory {
       extcodecopy(query, other, 0, 0x2d)
       result :=
         and(
-          eq(mload(clone), mload(other)),
-          eq(mload(add(clone, 0xd)), mload(add(other, 0xd)))
+          eq(mload(clone), mload(other)), eq(mload(add(clone, 0xd)), mload(add(other, 0xd)))
         )
     }
   }

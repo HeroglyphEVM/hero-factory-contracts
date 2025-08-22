@@ -1,309 +1,282 @@
 // SPDX-License-Identifier: MIT
 
-pragma solidity ^0.8.20;
-import {HeroOFTX} from "../../oft/OFT20Ticker.sol";
-import {OApp} from "../../oft/OFT20Ticker.sol";
+pragma solidity ^0.8.30;
+
+import { HeroOFTX } from "../../oft/OFT20Ticker.sol";
+import { OApp } from "../../oft/OFT20Ticker.sol";
 
 // import { HeroOFTX, OApp } from "../HeroOFTX.sol";
-import {IHeroOFTXOperator, IKey} from "./IHeroOFTXOperator.sol";
-import {HeroOFTXCallbacksOperator} from "./HeroOFTXCallbacksOperator.sol";
-import {TickerOperator} from "../TickerOperator.sol";
-import {MessagingFee, Origin} from "../../oft/OFT20Ticker.sol";
-import {ERC20T} from "../../tokens/ERC20T.sol";
+import { IHeroOFTXOperator, IKey } from "./IHeroOFTXOperator.sol";
+import { HeroOFTXCallbacksOperator } from "./HeroOFTXCallbacksOperator.sol";
+import { TickerOperator } from "../TickerOperator.sol";
+import { MessagingFee, Origin } from "../../oft/OFT20Ticker.sol";
+import { ERC20T } from "../../tokens/ERC20T.sol";
 
 /**
  * @title HeroOFTXOperator
  * @notice Base OFT LZv2 with TickerOperation support
  */
 abstract contract HeroOFTXOperator is
-    IHeroOFTXOperator,
-    HeroOFTXCallbacksOperator,
-    HeroOFTX,
-    TickerOperator
+  IHeroOFTXOperator,
+  HeroOFTXCallbacksOperator,
+  HeroOFTX,
+  TickerOperator
 {
-    bytes public constant ERROR_LZ_RETURNED_FALSE = hex"29870d9e"; //NotEnoughToLayerZeroFee.selector
+  bytes public constant ERROR_LZ_RETURNED_FALSE = hex"29870d9e"; //NotEnoughToLayerZeroFee.selector
 
-    IKey public key;
+  IKey public key;
 
-    address public wrappedNative;
-    uint256 private latestBlockMinted;
-    uint256 public totalMintedSupply;
-    uint256 public maxSupply;
-    address public treasury;
-    uint32 public localLzEndpointID;
+  address public wrappedNative;
+  uint256 private latestBlockMinted;
+  uint256 public totalMintedSupply;
+  uint256 public maxSupply;
+  address public treasury;
+  uint32 public localLzEndpointID;
 
-    mapping(uint32 srcLzEndpoint => mapping(address => RequireAction[]))
-        private requireActions;
+  mapping(uint32 srcLzEndpoint => mapping(address => RequireAction[])) private
+    requireActions;
 
-    function initHeroOFTXOperator(
-        HeroOFTXOperatorArgs memory _heroArgs
-    ) internal {
-        initTickerOperator(
-            _heroArgs.owner,
-            _heroArgs.heroglyphRelay,
-            _heroArgs.feePayer
-        );
-        initHeroOFTX(_heroArgs.lzGasLimit);
-        initOApp(_heroArgs.localLzEndpoint, _heroArgs.owner);
+  function initHeroOFTXOperator(HeroOFTXOperatorArgs memory _heroArgs) internal {
+    initTickerOperator(_heroArgs.owner, _heroArgs.heroglyphRelay, _heroArgs.feePayer);
+    initHeroOFTX(_heroArgs.lzGasLimit);
+    initOApp(_heroArgs.localLzEndpoint, _heroArgs.owner);
 
-        wrappedNative = _heroArgs.wrappedNative;
-        key = IKey(_heroArgs.key);
+    wrappedNative = _heroArgs.wrappedNative;
+    key = IKey(_heroArgs.key);
 
-        treasury = _heroArgs.treasury;
-        maxSupply = _heroArgs.maxSupply;
+    treasury = _heroArgs.treasury;
+    maxSupply = _heroArgs.maxSupply;
 
-        if (maxSupply == 0) maxSupply = type(uint256).max;
+    if (maxSupply == 0) maxSupply = type(uint256).max;
 
-        localLzEndpointID = _heroArgs.localLzEndpointID;
+    localLzEndpointID = _heroArgs.localLzEndpointID;
+  }
+
+  function onValidatorTriggered(
+    uint32 _lzEndpointSelected,
+    uint32 _blockMinted,
+    address _validatorWithdrawer,
+    uint128 _feeToRepay
+  ) external override onlyRelay {
+    //Avoid People from multi-ticker with a graffiti
+    if (_blockMinted <= latestBlockMinted) return;
+    if (address(key) != address(0) && key.balanceOf(_validatorWithdrawer) == 0) return;
+
+    latestBlockMinted = _blockMinted;
+
+    uint256 totalMinted;
+
+    if (_lzEndpointSelected != localLzEndpointID) {
+      totalMinted = _validatorCrosschain(_lzEndpointSelected, _validatorWithdrawer);
+    } else {
+      totalMinted = _onValidatorSameChain(_validatorWithdrawer);
     }
 
-    function onValidatorTriggered(
-        uint32 _lzEndpointSelected,
-        uint32 _blockMinted,
-        address _validatorWithdrawer,
-        uint128 _feeToRepay
-    ) external override onlyRelay {
-        //Avoid People from multi-ticker with a graffiti
-        if (_blockMinted <= latestBlockMinted) return;
-        if (
-            address(key) != address(0) &&
-            key.balanceOf(_validatorWithdrawer) == 0
-        ) return;
+    _repayHeroglyph(_feeToRepay);
+  }
 
-        latestBlockMinted = _blockMinted;
+  function _validatorCrosschain(uint32 _lzDstEndpointId, address _to)
+    internal
+    virtual
+    returns (uint256 totalMinted_)
+  {
+    (uint256 tokenIdOrAmount, uint256 totalMinted, bool success) =
+      _onValidatorCrossChain(_to);
+    if (!success) return 0;
 
-        uint256 totalMinted;
+    bool lzSuccess;
+    bytes memory error_;
 
-        if (_lzEndpointSelected != localLzEndpointID) {
-            totalMinted = _validatorCrosschain(
-                _lzEndpointSelected,
-                _validatorWithdrawer
-            );
-        } else {
-            totalMinted = _onValidatorSameChain(_validatorWithdrawer);
-        }
+    try this.validatorLZSend(_lzDstEndpointId, _to, tokenIdOrAmount) returns (
+      bool success_
+    ) {
+      lzSuccess = success_;
 
-        _repayHeroglyph(_feeToRepay);
+      if (!success_) {
+        error_ = ERROR_LZ_RETURNED_FALSE;
+      }
+    } catch (bytes memory returnedError) {
+      error_ = returnedError;
     }
 
-    function _validatorCrosschain(
-        uint32 _lzDstEndpointId,
-        address _to
-    ) internal virtual returns (uint256 totalMinted_) {
-        (
-            uint256 tokenIdOrAmount,
-            uint256 totalMinted,
-            bool success
-        ) = _onValidatorCrossChain(_to);
-        if (!success) return 0;
-
-        bool lzSuccess;
-        bytes memory error_;
-
-        try
-            this.validatorLZSend(_lzDstEndpointId, _to, tokenIdOrAmount)
-        returns (bool success_) {
-            lzSuccess = success_;
-
-            if (!success_) {
-                error_ = ERROR_LZ_RETURNED_FALSE;
-            }
-        } catch (bytes memory returnedError) {
-            error_ = returnedError;
-        }
-
-        if (!lzSuccess) {
-            _onValidatorCrossChainFailed(_to, tokenIdOrAmount);
-            emit OnCrossChainCallFails(_to, tokenIdOrAmount, error_);
-        }
-
-        return totalMinted;
+    if (!lzSuccess) {
+      _onValidatorCrossChainFailed(_to, tokenIdOrAmount);
+      emit OnCrossChainCallFails(_to, tokenIdOrAmount, error_);
     }
 
-    /**
-     * @notice Allows for try-catch to prevent validators from missing their rewards due to fee/LZ issues.
-     */
-    function validatorLZSend(
-        uint32 _lzDstEndpointId,
-        address _to,
-        uint256 _amount
-    ) external returns (bool success_) {
-        if (msg.sender != address(this)) revert NoPermission();
-        bytes memory options = defaultLzOption;
-        uint64 shareChainValue = _toSharedDecimals(_amount);
+    return totalMinted;
+  }
 
-        bytes memory payload = abi.encode(_to, shareChainValue, 1e18);
-        MessagingFee memory fee = _quote(
-            _lzDstEndpointId,
-            payload,
-            options,
-            false
-        );
+  /**
+   * @notice Allows for try-catch to prevent validators from missing their rewards due to
+   * fee/LZ issues.
+   */
+  function validatorLZSend(uint32 _lzDstEndpointId, address _to, uint256 _amount)
+    external
+    returns (bool success_)
+  {
+    if (msg.sender != address(this)) revert NoPermission();
+    bytes memory options = defaultLzOption;
+    uint64 shareChainValue = _toSharedDecimals(_amount);
 
-        payload = abi.encode(_to, shareChainValue, fee.nativeFee);
+    bytes memory payload = abi.encode(_to, shareChainValue, 1e18);
+    MessagingFee memory fee = _quote(_lzDstEndpointId, payload, options, false);
 
-        //Returning false is cheaper than reverting
-        if (!_askFeePayerToPay(address(this), uint128(fee.nativeFee)))
-            return false;
+    payload = abi.encode(_to, shareChainValue, fee.nativeFee);
 
-        _lzSend(
-            _lzDstEndpointId,
-            payload,
-            options,
-            fee,
-            payable(getFeePayer())
-        );
-        return true;
+    //Returning false is cheaper than reverting
+    if (!_askFeePayerToPay(address(this), uint128(fee.nativeFee))) {
+      return false;
     }
 
-    function _lzReceive(
-        Origin calldata _origin,
-        bytes32 _guid,
-        bytes calldata _message,
-        address /*_executor*/, // @dev unused in the default implementation.
-        bytes calldata /*_extraData*/ // @dev unused in the default implementation.
-    ) internal virtual override {
-        (address to, uint64 idOrAmount, uint256 fee) = abi.decode(
-            _message,
-            (address, uint64, uint256)
-        );
-        uint256 amountLD = _toLocalDecimals(idOrAmount);
-        if (fee != 0) {
-            requireActions[_origin.srcEid][to].push(
-                RequireAction(amountLD, uint128(fee))
-            );
-        }
+    _lzSend(_lzDstEndpointId, payload, options, fee, payable(getFeePayer()));
+    return true;
+  }
 
-        uint256 amountReceivedLD = _credit(to, amountLD, fee > 0);
-        emit OFTReceived(_guid, _origin.srcEid, to, amountReceivedLD);
+  function _lzReceive(
+    Origin calldata _origin,
+    bytes32 _guid,
+    bytes calldata _message,
+    address, /*_executor*/ // @dev unused in the default implementation.
+    bytes calldata /*_extraData*/ // @dev unused in the default implementation.
+  ) internal virtual override {
+    (address to, uint64 idOrAmount, uint256 fee) =
+      abi.decode(_message, (address, uint64, uint256));
+    uint256 amountLD = _toLocalDecimals(idOrAmount);
+    if (fee != 0) {
+      requireActions[_origin.srcEid][to].push(RequireAction(amountLD, uint128(fee)));
     }
 
-    function claimAction(
-        uint32 _srcLzEndpoint,
-        uint256[] calldata _indexes
-    ) external override {
-        uint256 feeDue;
-        for (uint256 i = 0; i < _indexes.length; i++) {
-            feeDue += _executeAction(_srcLzEndpoint, msg.sender, _indexes[i]);
-        }
+    uint256 amountReceivedLD = _credit(to, amountLD, fee > 0);
+    emit OFTReceived(_guid, _origin.srcEid, to, amountReceivedLD);
+  }
 
-        if (feeDue == 0) revert NoAction();
-
-        if (!ERC20T(wrappedNative).transferFrom(msg.sender, treasury, feeDue))
-            revert FailedToSendWETH();
+  function claimAction(uint32 _srcLzEndpoint, uint256[] calldata _indexes)
+    external
+    override
+  {
+    uint256 feeDue;
+    for (uint256 i = 0; i < _indexes.length; i++) {
+      feeDue += _executeAction(_srcLzEndpoint, msg.sender, _indexes[i]);
     }
 
-    function forgiveDebt(
-        uint32 _srcLzEndpoint,
-        address _of,
-        uint256[] calldata _indexes
-    ) external override onlyOwner {
-        uint256 feeDue;
+    if (feeDue == 0) revert NoAction();
 
-        for (uint256 i = 0; i < _indexes.length; i++) {
-            feeDue += _executeAction(_srcLzEndpoint, _of, _indexes[i]);
-        }
+    if (!ERC20T(wrappedNative).transferFrom(msg.sender, treasury, feeDue)) {
+      revert FailedToSendWETH();
+    }
+  }
 
-        if (feeDue == 0) revert NoAction();
+  function forgiveDebt(uint32 _srcLzEndpoint, address _of, uint256[] calldata _indexes)
+    external
+    override
+    onlyOwner
+  {
+    uint256 feeDue;
+
+    for (uint256 i = 0; i < _indexes.length; i++) {
+      feeDue += _executeAction(_srcLzEndpoint, _of, _indexes[i]);
     }
 
-    function _executeAction(
-        uint32 _srcLzEndpoint,
-        address _of,
-        uint256 _index
-    ) internal returns (uint256 amountDue_) {
-        RequireAction[] storage allActions = requireActions[_srcLzEndpoint][
-            _of
-        ];
-        uint256 totalActions = allActions.length;
+    if (feeDue == 0) revert NoAction();
+  }
 
-        if (totalActions == 0 || _index >= totalActions) return 0;
-        totalActions -= 1;
+  function _executeAction(uint32 _srcLzEndpoint, address _of, uint256 _index)
+    internal
+    returns (uint256 amountDue_)
+  {
+    RequireAction[] storage allActions = requireActions[_srcLzEndpoint][_of];
+    uint256 totalActions = allActions.length;
 
-        RequireAction storage action = allActions[_index];
-        uint256 idOrAmount = action.amountOrId;
-        amountDue_ = action.fee;
+    if (totalActions == 0 || _index >= totalActions) return 0;
+    totalActions -= 1;
 
-        if (totalActions != _index) {
-            allActions[_index] = allActions[totalActions];
-        }
+    RequireAction storage action = allActions[_index];
+    uint256 idOrAmount = action.amountOrId;
+    amountDue_ = action.fee;
 
-        allActions.pop();
-
-        _credit(_of, idOrAmount, false);
-
-        return amountDue_;
+    if (totalActions != _index) {
+      allActions[_index] = allActions[totalActions];
     }
 
-    function getActionsFeeTotal(
-        uint32 _srcLzEndpoint,
-        address _of,
-        uint256[] calldata _indexes
-    ) external view returns (uint256 amountDue_) {
-        RequireAction[] storage allActions = requireActions[_srcLzEndpoint][
-            _of
-        ];
-        uint256 totalActions = allActions.length;
-        if (totalActions == 0) return 0;
+    allActions.pop();
 
-        uint256 index;
+    _credit(_of, idOrAmount, false);
 
-        for (uint256 i = 0; i < _indexes.length; ++i) {
-            index = _indexes[i];
+    return amountDue_;
+  }
 
-            if (index >= totalActions) continue;
-            amountDue_ += allActions[index].fee;
-        }
+  function getActionsFeeTotal(
+    uint32 _srcLzEndpoint,
+    address _of,
+    uint256[] calldata _indexes
+  ) external view returns (uint256 amountDue_) {
+    RequireAction[] storage allActions = requireActions[_srcLzEndpoint][_of];
+    uint256 totalActions = allActions.length;
+    if (totalActions == 0) return 0;
 
-        return amountDue_;
+    uint256 index;
+
+    for (uint256 i = 0; i < _indexes.length; ++i) {
+      index = _indexes[i];
+
+      if (index >= totalActions) continue;
+      amountDue_ += allActions[index].fee;
     }
 
-    function _generateMessage(
-        address _to,
-        uint256 _amountOrId
-    ) internal view override returns (bytes memory) {
-        return abi.encode(_to, _toSharedDecimals(_amountOrId), 0);
+    return amountDue_;
+  }
+
+  function _generateMessage(address _to, uint256 _amountOrId)
+    internal
+    view
+    override
+    returns (bytes memory)
+  {
+    return abi.encode(_to, _toSharedDecimals(_amountOrId), 0);
+  }
+
+  function _payNative(uint256 _nativeFee) internal override returns (uint256 nativeFee) {
+    uint256 balance = address(this).balance;
+
+    if (msg.value != 0 && msg.value != _nativeFee) {
+      revert NotEnoughNative(msg.value);
+    }
+    if (msg.value == 0 && balance < _nativeFee) {
+      revert NotEnoughNative(balance);
     }
 
-    function _payNative(
-        uint256 _nativeFee
-    ) internal override returns (uint256 nativeFee) {
-        uint256 balance = address(this).balance;
+    return _nativeFee;
+  }
 
-        if (msg.value != 0 && msg.value != _nativeFee)
-            revert NotEnoughNative(msg.value);
-        if (msg.value == 0 && balance < _nativeFee)
-            revert NotEnoughNative(balance);
+  function retrieveNative(address _to) external onlyOwner {
+    (bool success,) = _to.call{ value: address(this).balance }("");
+    if (!success) revert FailedToSendEth();
+  }
 
-        return _nativeFee;
-    }
+  function updateTreasury(address _treasury) external onlyOwner {
+    treasury = _treasury;
+    emit TreasuryUpdated(_treasury);
+  }
 
-    function retrieveNative(address _to) external onlyOwner {
-        (bool success, ) = _to.call{value: address(this).balance}("");
-        if (!success) revert FailedToSendEth();
-    }
+  function updateNativeWrapper(address _wrapper) external onlyOwner {
+    wrappedNative = _wrapper;
+  }
 
-    function updateTreasury(address _treasury) external onlyOwner {
-        treasury = _treasury;
-        emit TreasuryUpdated(_treasury);
-    }
+  function getPendingActions(uint32 _lzEndpointID, address _user)
+    external
+    view
+    override
+    returns (RequireAction[] memory)
+  {
+    return requireActions[_lzEndpointID][_user];
+  }
 
-    function updateNativeWrapper(address _wrapper) external onlyOwner {
-        wrappedNative = _wrapper;
-    }
+  function getLatestBlockMinted() external view override returns (uint256) {
+    return latestBlockMinted;
+  }
 
-    function getPendingActions(
-        uint32 _lzEndpointID,
-        address _user
-    ) external view override returns (RequireAction[] memory) {
-        return requireActions[_lzEndpointID][_user];
-    }
-
-    function getLatestBlockMinted() external view override returns (uint256) {
-        return latestBlockMinted;
-    }
-
-    function cap() external view returns (uint256) {
-        return maxSupply;
-    }
+  function cap() external view returns (uint256) {
+    return maxSupply;
+  }
 }

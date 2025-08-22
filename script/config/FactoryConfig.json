@@ -1,0 +1,9 @@
+{
+    "arbitrum":
+    {
+        "01_weth": "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+        "02_heroglyphRelay": "0x384f025f8B1993584857A305C3b2fE181087ae78",
+        "03_lzEndpointID": 30110,
+        "04_lzEndpoint": "0x1a44076050125825900e736c501f859c50fE728c"
+    }
+}

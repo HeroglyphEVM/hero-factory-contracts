@@ -30,13 +30,19 @@ contract OFT721Ticker is HeroOFTXOperator, ERC721T, IERC721Receiver {
     return baseURI;
   }
 
-  function _onValidatorSameChain(address _to) internal override virtual returns (uint256 totalMinted_) {
+  function _onValidatorSameChain(address _to)
+    internal
+    virtual
+    override
+    returns (uint256 totalMinted_)
+  {
     return _mintAndTrack(_to) != 0 ? 1 : 0;
   }
 
   function _onValidatorCrossChain(address /*_to*/ )
     internal
-    override virtual 
+    virtual
+    override
     returns (uint256 tokenId_, uint256 totalMinted_, bool success_)
   {
     tokenId_ = _mintAndTrack(address(this));
@@ -62,13 +68,21 @@ contract OFT721Ticker is HeroOFTXOperator, ERC721T, IERC721Receiver {
     return tokenId_;
   }
 
-  function _debit(uint256 _amountOrId, uint256) internal override returns (uint256 _amountSendingOrId_) {
+  function _debit(uint256 _amountOrId, uint256)
+    internal
+    override
+    returns (uint256 _amountSendingOrId_)
+  {
     _transfer(msg.sender, address(this), _amountOrId);
 
     return _amountOrId;
   }
 
-  function _credit(address _to, uint256 _value, bool _isFrozen) internal override returns (uint256) {
+  function _credit(address _to, uint256 _value, bool _isFrozen)
+    internal
+    override
+    returns (uint256)
+  {
     if (_isFrozen) return _value;
 
     bool exists = _exists(_value);
@@ -88,7 +102,12 @@ contract OFT721Ticker is HeroOFTXOperator, ERC721T, IERC721Receiver {
     return _ownerOf(_tokenId) != address(0);
   }
 
-  function onERC721Received(address, address, uint256, bytes calldata) external pure override returns (bytes4) {
+  function onERC721Received(address, address, uint256, bytes calldata)
+    external
+    pure
+    override
+    returns (bytes4)
+  {
     return IERC721Receiver.onERC721Received.selector;
   }
 }

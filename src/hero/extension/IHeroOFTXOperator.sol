@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.20;
+pragma solidity ^0.8.30;
 
 /**
  * @title IKey
@@ -35,10 +35,13 @@ interface IHeroOFTXOperator {
     uint256 maxSupply;
   }
 
-  event OnCrossChainCallFails(address indexed validator, uint256 amountOrNftId, bytes errorMessage);
+  event OnCrossChainCallFails(
+    address indexed validator, uint256 amountOrNftId, bytes errorMessage
+  );
 
   /**
-   * @notice claimAction() When a validator sets a cross-chain in graffiti, they have to pay the LZ fee. The asset is
+   * @notice claimAction() When a validator sets a cross-chain in graffiti, they have to
+   * pay the LZ fee. The asset is
    * frozen and is waiting for the user's action
    * @param _srcLzEndpoint Origin Lz endpoint ID of the asset
    * @param _indexes Array of action indexes to execute in batch decending orders
@@ -46,13 +49,15 @@ interface IHeroOFTXOperator {
   function claimAction(uint32 _srcLzEndpoint, uint256[] calldata _indexes) external;
 
   /**
-   * @notice forgiveDebt() The owner of the contract can forgive the debt of a user and execute the pending actions on
+   * @notice forgiveDebt() The owner of the contract can forgive the debt of a user and
+   * execute the pending actions on
    * their behalf.
    * @param _srcLzEndpoint Origin Lz endpoint ID of the asset
    * @param _of Address of the user
    * @param _indexes Array of action indexes to execute in batch decending orders
    */
-  function forgiveDebt(uint32 _srcLzEndpoint, address _of, uint256[] calldata _indexes) external;
+  function forgiveDebt(uint32 _srcLzEndpoint, address _of, uint256[] calldata _indexes)
+    external;
 
   /**
    * @notice getPendingActions() Retrieves all pending actions of an address.
@@ -60,7 +65,10 @@ interface IHeroOFTXOperator {
    * @param _user Address of the user.
    * @return actions Array of Action tuples (uint256 amountOrId, uint128 fee).
    */
-  function getPendingActions(uint32 _lzEndpointID, address _user) external view returns (RequireAction[] memory);
+  function getPendingActions(uint32 _lzEndpointID, address _user)
+    external
+    view
+    returns (RequireAction[] memory);
 
   /**
    * @notice getLatestBlockMinted() Retrieves the latest executed block.

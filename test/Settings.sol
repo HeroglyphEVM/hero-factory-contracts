@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: UNLICENSED
-pragma solidity ^0.8.20;
+pragma solidity ^0.8.30;
 
 import { Test } from "forge-std/Test.sol";
 
 contract Settings is Test {
+  address deployer;
 
-    address deployer;
+  function setUp() public virtual {
+    deployer = makeAddr("deployer");
 
-    function setUp() public virtual {
-        deployer = makeAddr("deployer");
-
-        vm.deal(deployer, 10 ether);
-    }
+    vm.deal(deployer, 10 ether);
+  }
 }

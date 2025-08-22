@@ -1,0 +1,34 @@
+[
+  {
+    "contractAddress": "0x5671640a3669962e85f55e20806CC55547f77b53",
+    "contractName": "TemplateFactory"
+  },
+  {
+    "contractAddress": "0x965d4C4F249839207032bEbf806ca530763A5020",
+    "contractName": "HeroTokenRecipe"
+  },
+  {
+    "contractAddress": "0x1c7F50ebE4CA58dc5f1723B98dd8a4FD049b438f",
+    "contractName": "HeroHelper"
+  },
+  {
+    "contractAddress": "0x75B38E806EA602FD93bd8996765Bd802837d753F",
+    "contractName": "HeroOFT20"
+  },
+  {
+    "contractAddress": "0x420E22CB59D92E09AbC5FefB005969997cB2874c",
+    "contractName": "HeroTrigger"
+  },
+  {
+    "contractAddress": "0xca7c05A081181189FfA4f98A65254Cb2f31A0ca1",
+    "contractName": "HeroKey"
+  },
+  {
+    "contractAddress": "0x7f8b40bD0641ddd6c9Bdd12f5d5408c1Bd09701E",
+    "contractName": "HeroKeyTrigger"
+  },
+  {
+    "contractAddress": "0x32838574d1F2f4A815994f3ef38fd6B4b34E006E",
+    "contractName": "HeroKeyRecipe"
+  }
+]

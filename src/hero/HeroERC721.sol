@@ -13,134 +13,137 @@ import { BaseTemplate } from "../templates/BaseTemplate.sol";
  * @notice ERC721 + LZv2
  */
 contract HeroKeyERC721 is OFT721, SendNativeHelper, BaseTemplate {
-    error InvalidAmount();
-    error FailedToTransfer();
-    error MaxSupplyReached();
-    error InvalidTreasury();
+  error InvalidAmount();
+  error FailedToTransfer();
+  error MaxSupplyReached();
+  error InvalidTreasury();
 
-    bytes32 public immutable templateId = keccak256("HeroERC721");
+  bytes32 public immutable templateId = keccak256("HeroERC721");
 
-    IERC20Metadata public  inputToken;
-    uint256 public  maxSupply;
-    address public  treasury;
-    uint256 public  cost;
-    uint256 public totalSupply;
+  IERC20Metadata public inputToken;
+  uint256 public maxSupply;
+  address public treasury;
+  uint256 public cost;
+  uint256 public totalSupply;
 
-    string internal displayName;
-    string internal imageURI;
-    bool public initalized;
+  string internal displayName;
+  string internal imageURI;
+  bool public initalized;
 
-    function initKeyOFT721(
-        string memory _name,
-        string memory _symbol,
-        string memory _displayName,
-        string memory _imageURI,
-        string memory _contractURI,
-        address _owner,
-        address _localLzEndpoint,
-        uint32 _lzGasLimit,
-        uint256 _maxSupply,
-        uint256 _cost,
-        address _inputToken,
-        address _treasury
-    ) internal {
-        if (_treasury == address(0)) revert InvalidTreasury();
-        initOFT721(_name, _symbol, _contractURI, _owner, _localLzEndpoint, _lzGasLimit);
-        displayName = _displayName;
-        imageURI = _imageURI;
-        maxSupply = _maxSupply;
-        cost = _cost;
-        inputToken = IERC20Metadata(_inputToken);
-        treasury = _treasury;
+  function initKeyOFT721(
+    string memory _name,
+    string memory _symbol,
+    string memory _displayName,
+    string memory _imageURI,
+    string memory _contractURI,
+    address _owner,
+    address _localLzEndpoint,
+    uint32 _lzGasLimit,
+    uint256 _maxSupply,
+    uint256 _cost,
+    address _inputToken,
+    address _treasury
+  ) internal {
+    if (_treasury == address(0)) revert InvalidTreasury();
+    initOFT721(_name, _symbol, _contractURI, _owner, _localLzEndpoint, _lzGasLimit);
+    displayName = _displayName;
+    imageURI = _imageURI;
+    maxSupply = _maxSupply;
+    cost = _cost;
+    inputToken = IERC20Metadata(_inputToken);
+    treasury = _treasury;
+  }
+
+  function initTemplate(bytes calldata _data) public override {
+    super.initTemplate(_data);
+    (
+      string memory _name,
+      string memory _symbol,
+      string memory _displayName,
+      string memory _imageURI,
+      string memory _contractURI,
+      address _owner,
+      address _localLzEndpoint,
+      uint32 _lzGasLimit,
+      uint256 _maxSupply,
+      uint256 _cost,
+      address _inputToken,
+      address _treasury
+    ) = abi.decode(
+      _data,
+      (
+        string,
+        string,
+        string,
+        string,
+        string,
+        address,
+        address,
+        uint32,
+        uint256,
+        uint256,
+        address,
+        address
+      )
+    );
+    initKeyOFT721(
+      _name,
+      _symbol,
+      _displayName,
+      _imageURI,
+      _contractURI,
+      _owner,
+      _localLzEndpoint,
+      _lzGasLimit,
+      _maxSupply,
+      _cost,
+      _inputToken,
+      _treasury
+    );
+  }
+
+  function buy() external payable {
+    uint256 cacheTotalSupply = totalSupply + 1;
+
+    if (address(inputToken) == address(0) && msg.value != cost) revert InvalidAmount();
+    if (
+      address(inputToken) != address(0)
+        && !inputToken.transferFrom(msg.sender, treasury, cost)
+    ) {
+      revert FailedToTransfer();
     }
 
-    function initTemplate(bytes calldata _data) public override {
-        super.initTemplate(_data);
-        (
-            string memory _name,
-            string memory _symbol,
-            string memory _displayName,
-            string memory _imageURI,
-            string memory _contractURI,
-            address _owner,
-            address _localLzEndpoint,
-            uint32 _lzGasLimit,
-            uint256 _maxSupply,
-            uint256 _cost,
-            address _inputToken,
-            address _treasury
-        ) = abi.decode(
-            _data,
-            (
-                string,
-                string,
-                string,
-                string,
-                string,
-                address,
-                address,
-                uint32,
-                uint256,
-                uint256,
-                address,
-                address
-            )
-        );
-        initKeyOFT721(
-            _name,
-            _symbol,
-            _displayName,
-            _imageURI,
-            _contractURI,
-            _owner,
-            _localLzEndpoint,
-            _lzGasLimit,
-            _maxSupply,
-            _cost,
-            _inputToken,
-            _treasury
-        );
-    }
+    if (maxSupply != 0 && cacheTotalSupply > maxSupply) revert MaxSupplyReached();
 
-    function buy() external payable {
-        uint256 cacheTotalSupply = totalSupply + 1;
+    _mint(msg.sender, cacheTotalSupply);
+    totalSupply = cacheTotalSupply;
 
-        if (address(inputToken) == address(0) && msg.value != cost) revert InvalidAmount();
-        if (address(inputToken) != address(0) && !inputToken.transferFrom(msg.sender, treasury, cost)) {
-            revert FailedToTransfer();
-        }
+    _sendNative(treasury, msg.value, true);
+  }
 
-        if (maxSupply != 0 && cacheTotalSupply > maxSupply) revert MaxSupplyReached();
+  function getCostInWEI() external view returns (uint256) {
+    if (address(inputToken) == address(0)) return cost;
 
-        _mint(msg.sender, cacheTotalSupply);
-        totalSupply = cacheTotalSupply;
+    uint8 decimals = inputToken.decimals();
+    if (decimals < 18) return cost / (10 ** (18 - decimals));
 
-        _sendNative(treasury, msg.value, true);
-    }
+    return cost;
+  }
 
-    function getCostInWEI() external view returns (uint256) {
-        if (address(inputToken) == address(0)) return cost;
+  function tokenURI(uint256 tokenId) public view override returns (string memory) {
+    _requireOwned(tokenId);
 
-        uint8 decimals = inputToken.decimals();
-        if (decimals < 18) return cost / (10 ** (18 - decimals));
+    string memory data = string(
+      abi.encodePacked(
+        '{"name":"',
+        displayName,
+        Strings.toString(tokenId),
+        '","description":"Unlock one of the Heroglyph`s tickers","image":"',
+        imageURI,
+        '"}'
+      )
+    );
 
-        return cost;
-    }
-
-    function tokenURI(uint256 tokenId) public view override returns (string memory) {
-        _requireOwned(tokenId);
-
-        string memory data = string(
-            abi.encodePacked(
-                '{"name":"',
-                displayName,
-                Strings.toString(tokenId),
-                '","description":"Unlock one of the Heroglyph`s tickers","image":"',
-                imageURI,
-                '"}'
-            )
-        );
-
-        return string(abi.encodePacked("data:application/json;utf8,", data));
-    }
+    return string(abi.encodePacked("data:application/json;utf8,", data));
+  }
 }

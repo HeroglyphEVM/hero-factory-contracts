@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
 
-pragma solidity ^0.8.20;
+pragma solidity ^0.8.30;
 
 contract WETH9 {
   string public name = "Wrapped Ether";
@@ -58,11 +58,7 @@ contract WETH9 {
     return transferFrom(msg.sender, dst, wad);
   }
 
-  function transferFrom(
-    address src,
-    address dst,
-    uint256 wad
-  ) public returns (bool) {
+  function transferFrom(address src, address dst, uint256 wad) public returns (bool) {
     require(balanceOf[src] >= wad);
 
     if (src != msg.sender && allowance[src][msg.sender] != type(uint256).max) {
